@@ -299,7 +299,7 @@ ADAFRUIT_BOOTLOADERS = (
 DUAL_BANK_BOOTLOADERS = (BOOTLOADER_ADAFRUIT_NRF52_SD132_V2,)
 # Bootloaders flashed over USB serial DFU: the Adafruit ones with adafruit-nrfutil, the factory Open
 # DFU bootloader with Nordic's nrfutil; mcuboot uses mcumgr instead. The no-SD Adafruit
-# bootloader is flashed as a UF2.
+# bootloader is initially flashed as a UF2; later updates use the ESPHome OTA platform.
 SERIAL_DFU_BOOTLOADERS = (
     BOOTLOADER_ADAFRUIT,
     *SOFTDEVICE_BOOTLOADERS,
@@ -691,6 +691,7 @@ async def to_code(config: ConfigType) -> None:
     if config[KEY_BOOTLOADER] == BOOTLOADER_ADAFRUIT_NRF52_NO_SD:
         # No SoftDevice: the app is linked into slot0 after the stage2 loader
         # and the fixed partitions are used instead of the NCS partition manager.
+        cg.add_define("USE_NRF52_OTA_BACKEND")
         zephyr_add_overlay(partition_overlay())
         zephyr_add_prj_conf("USE_DT_CODE_PARTITION", True)
         zephyr_add_sysbuild_conf("PARTITION_MANAGER", False)
@@ -877,7 +878,7 @@ def get_download_types(storage_json: StorageJSON) -> list[dict[str, str]]:
         types += [
             {
                 "title": "App update package",
-                "description": "For flashing via mcumgr-web using BLE or smpclient using USB CDC.",
+                "description": "For OTA updates through ESPHome or mcumgr.",
                 "file": APP_IMAGE_PATH,
                 "download": f"app-{storage_json.name}.img",
             },

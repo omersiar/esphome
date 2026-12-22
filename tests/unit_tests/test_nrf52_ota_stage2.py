@@ -141,6 +141,8 @@ def test_prepare_no_sd_ota_artifacts(
 
     ota_stage2.prepare_no_sd_ota_artifacts(build_dir, zephyr_dir, west_out, paths)
 
+    assert (build_dir / "firmware.bin").read_bytes() == app
+    assert (zephyr_dir / "app_update.bin").read_bytes() == app
     combined = (zephyr_dir / "stage2" / "combined.bin").read_bytes()
     assert combined == b"\x11\x22\x33\x44" + b"\xff" * (OTA_STAGE2_SIZE - 4) + app
     assert not (west_out / "zephyr.uf2").exists()

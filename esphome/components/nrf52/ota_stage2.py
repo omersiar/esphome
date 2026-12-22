@@ -187,7 +187,7 @@ def _find_app_bin(west_out: Path, zephyr_dir: Path) -> Path:
         if candidate.is_file():
             return candidate
     raise EsphomeError(
-        "The nRF52 build did not produce zephyr.bin for the application image"
+        "The nRF52 build did not produce zephyr.bin for the OTA application image"
     )
 
 
@@ -218,7 +218,7 @@ def prepare_no_sd_ota_artifacts(
     paths: dict,
     env: dict[str, str] | None = None,
 ) -> None:
-    """Create the combined stage2+app UF2 for initial flash."""
+    """Create the raw app image and the combined stage2+app UF2 for initial flash."""
     # West's app-only UF2 starts at slot0 and cannot boot this layout. Remove
     # it and any stale combined UF2 before a check can fail, so a failed build
     # never leaves a flashable UF2 without the stage2 loader.
@@ -234,6 +234,12 @@ def prepare_no_sd_ota_artifacts(
     _validate_app_vector_table(app_bin)
 
     stage2_bin = build_stage2(build_dir, env).read_bytes()
+
+    app_update = zephyr_dir / "app_update.bin"
+    _write_bytes_if_changed(app_update, app_bin)
+    # The generic upload path sends CORE.firmware_bin; it must be the raw app
+    # image, not the combined UF2.
+    _write_bytes_if_changed(build_dir / "firmware.bin", app_bin)
 
     combined = stage2_bin + b"\xff" * (OTA_STAGE2_SIZE - len(stage2_bin)) + app_bin
     combined_path = zephyr_dir / "stage2" / "combined.bin"
@@ -258,7 +264,7 @@ def prepare_no_sd_ota_artifacts(
         raise EsphomeError("Failed to generate the combined nRF52 UF2 image")
 
     _LOGGER.info(
-        "nRF52 app image: %d bytes (slot size %d), combined UF2 includes the stage2 loader",
+        "nRF52 OTA image: %d bytes (slot size %d), combined UF2 includes the stage2 loader",
         len(app_bin),
         OTA_SLOT_SIZE,
     )
